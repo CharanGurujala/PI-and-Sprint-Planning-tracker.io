@@ -1,0 +1,1137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CapaciTrack — PI & Sprint Capacity Planner</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Mono:wght@400;500&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+  :root {
+    --bg: #0b0f1a;
+    --surface: #111827;
+    --card: #161e2e;
+    --border: #1f2d45;
+    --accent: #00e5ff;
+    --accent2: #7c3aed;
+    --accent3: #10b981;
+    --warn: #f59e0b;
+    --danger: #ef4444;
+    --text: #e2e8f0;
+    --muted: #64748b;
+    --label: #94a3b8;
+    --glow: 0 0 24px rgba(0,229,255,0.18);
+    --glow2: 0 0 24px rgba(124,58,237,0.22);
+    --radius: 14px;
+    --radius-sm: 8px;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Animated background grid */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(0,229,255,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,229,255,0.03) 1px, transparent 1px);
+    background-size: 48px 48px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* Glowing orb top right */
+  body::after {
+    content: '';
+    position: fixed;
+    top: -120px; right: -120px;
+    width: 400px; height: 400px;
+    background: radial-gradient(circle, rgba(124,58,237,0.18) 0%, transparent 70%);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .wrapper { position: relative; z-index: 1; max-width: 1400px; margin: 0 auto; padding: 0 24px 60px; }
+
+  /* ── Header ── */
+  header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 28px 0 20px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 32px;
+  }
+  .logo { display: flex; align-items: center; gap: 14px; }
+  .logo-mark {
+    width: 46px; height: 46px;
+    background: linear-gradient(135deg, var(--accent2), var(--accent));
+    border-radius: 12px;
+    display: grid; place-items: center;
+    font-family: 'Syne', sans-serif; font-weight: 800; font-size: 18px; color: #fff;
+    box-shadow: var(--glow2);
+  }
+  .logo-text { font-family: 'Syne', sans-serif; font-weight: 800; font-size: 22px; letter-spacing: -0.5px; }
+  .logo-text span { color: var(--accent); }
+  .logo-sub { font-size: 11px; color: var(--muted); font-family: 'DM Mono', monospace; letter-spacing: 1.5px; text-transform: uppercase; }
+  .header-right { display: flex; gap: 10px; }
+
+  /* ── Buttons ── */
+  .btn {
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 10px 20px;
+    border-radius: var(--radius-sm);
+    font-family: 'DM Sans', sans-serif; font-weight: 500; font-size: 14px;
+    border: none; cursor: pointer;
+    transition: all 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+    position: relative; overflow: hidden;
+  }
+  .btn::after {
+    content: ''; position: absolute; inset: 0;
+    background: rgba(255,255,255,0.06);
+    opacity: 0; transition: opacity 0.2s;
+  }
+  .btn:hover::after { opacity: 1; }
+  .btn:active { transform: scale(0.96); }
+
+  .btn-primary {
+    background: linear-gradient(135deg, var(--accent2), #4f46e5);
+    color: #fff;
+    box-shadow: 0 4px 20px rgba(124,58,237,0.35);
+  }
+  .btn-primary:hover { box-shadow: 0 6px 28px rgba(124,58,237,0.5); transform: translateY(-1px); }
+
+  .btn-accent {
+    background: linear-gradient(135deg, var(--accent), #0099b3);
+    color: var(--bg);
+    font-weight: 600;
+    box-shadow: 0 4px 20px rgba(0,229,255,0.25);
+  }
+  .btn-accent:hover { box-shadow: 0 6px 28px rgba(0,229,255,0.4); transform: translateY(-1px); }
+
+  .btn-success {
+    background: linear-gradient(135deg, var(--accent3), #059669);
+    color: #fff;
+    box-shadow: 0 4px 20px rgba(16,185,129,0.3);
+  }
+  .btn-success:hover { box-shadow: 0 6px 28px rgba(16,185,129,0.45); transform: translateY(-1px); }
+
+  .btn-warn {
+    background: linear-gradient(135deg, var(--warn), #d97706);
+    color: #000;
+    font-weight: 600;
+    box-shadow: 0 4px 16px rgba(245,158,11,0.3);
+  }
+  .btn-warn:hover { box-shadow: 0 6px 24px rgba(245,158,11,0.45); transform: translateY(-1px); }
+
+  .btn-ghost {
+    background: transparent;
+    color: var(--muted);
+    border: 1px solid var(--border);
+  }
+  .btn-ghost:hover { border-color: var(--accent); color: var(--accent); background: rgba(0,229,255,0.05); }
+
+  .btn-danger {
+    background: transparent;
+    color: var(--danger);
+    border: 1px solid rgba(239,68,68,0.3);
+    padding: 6px 12px;
+    font-size: 12px;
+  }
+  .btn-danger:hover { background: rgba(239,68,68,0.1); border-color: var(--danger); }
+
+  .btn-icon {
+    width: 32px; height: 32px; padding: 0;
+    display: inline-flex; align-items: center; justify-content: center;
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 8px; font-size: 15px; cursor: pointer;
+    transition: all 0.2s;
+  }
+  .btn-icon:hover { border-color: var(--accent); background: rgba(0,229,255,0.08); transform: scale(1.08); }
+
+  /* ── Tabs ── */
+  .tabs { display: flex; gap: 4px; background: var(--surface); padding: 4px; border-radius: var(--radius); border: 1px solid var(--border); margin-bottom: 28px; }
+  .tab {
+    flex: 1; padding: 10px; text-align: center;
+    font-family: 'Syne', sans-serif; font-size: 13px; font-weight: 600; letter-spacing: 0.3px;
+    color: var(--muted); cursor: pointer;
+    border-radius: calc(var(--radius) - 4px);
+    transition: all 0.25s;
+  }
+  .tab.active {
+    background: linear-gradient(135deg, var(--accent2), #4f46e5);
+    color: #fff;
+    box-shadow: 0 2px 12px rgba(124,58,237,0.4);
+  }
+  .tab:not(.active):hover { color: var(--text); background: rgba(255,255,255,0.04); }
+
+  /* ── Section panels ── */
+  .panel { display: none; animation: fadeIn 0.3s ease; }
+  .panel.active { display: block; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+  /* ── PI Config bar ── */
+  .config-bar {
+    display: flex; align-items: center; flex-wrap: wrap; gap: 16px;
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 20px 24px;
+    margin-bottom: 24px;
+  }
+  .config-group { display: flex; flex-direction: column; gap: 5px; }
+  .config-label { font-size: 10px; font-family: 'DM Mono', monospace; color: var(--muted); letter-spacing: 1.5px; text-transform: uppercase; }
+  .config-input {
+    background: var(--surface); border: 1px solid var(--border); color: var(--text);
+    padding: 8px 12px; border-radius: var(--radius-sm); font-size: 14px;
+    font-family: 'DM Sans', sans-serif;
+    outline: none; transition: border-color 0.2s;
+  }
+  .config-input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(0,229,255,0.08); }
+  .config-input[type="number"] { width: 80px; }
+
+  /* ── Stats row ── */
+  .stats-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 28px; }
+  @media (max-width: 900px) { .stats-row { grid-template-columns: repeat(2, 1fr); } }
+
+  .stat-card {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 20px;
+    position: relative; overflow: hidden;
+    transition: transform 0.2s, border-color 0.2s;
+  }
+  .stat-card:hover { transform: translateY(-2px); border-color: rgba(0,229,255,0.2); }
+  .stat-card::before {
+    content: ''; position: absolute;
+    top: 0; left: 0; right: 0; height: 3px;
+    border-radius: 14px 14px 0 0;
+  }
+  .stat-card.c1::before { background: linear-gradient(90deg, var(--accent), transparent); }
+  .stat-card.c2::before { background: linear-gradient(90deg, var(--accent2), transparent); }
+  .stat-card.c3::before { background: linear-gradient(90deg, var(--accent3), transparent); }
+  .stat-card.c4::before { background: linear-gradient(90deg, var(--warn), transparent); }
+
+  .stat-icon { font-size: 22px; margin-bottom: 8px; }
+  .stat-value { font-family: 'Syne', sans-serif; font-size: 30px; font-weight: 800; line-height: 1; margin-bottom: 4px; }
+  .stat-label { font-size: 12px; color: var(--muted); }
+
+  /* ── Cards ── */
+  .card {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 24px;
+    margin-bottom: 20px;
+  }
+  .card-header {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 20px;
+  }
+  .card-title { font-family: 'Syne', sans-serif; font-size: 16px; font-weight: 700; }
+  .card-title .badge {
+    display: inline-block; margin-left: 8px;
+    background: rgba(0,229,255,0.12); color: var(--accent);
+    font-size: 11px; font-family: 'DM Mono', monospace;
+    padding: 2px 8px; border-radius: 20px; letter-spacing: 0.5px;
+    vertical-align: middle;
+  }
+
+  /* ── Form grid ── */
+  .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 14px; align-items: end; }
+  .form-group { display: flex; flex-direction: column; gap: 6px; }
+  .form-label { font-size: 11px; color: var(--label); font-family: 'DM Mono', monospace; text-transform: uppercase; letter-spacing: 1px; }
+  .form-input, .form-select {
+    background: var(--surface); border: 1px solid var(--border); color: var(--text);
+    padding: 10px 13px; border-radius: var(--radius-sm); font-size: 14px;
+    font-family: 'DM Sans', sans-serif;
+    outline: none; transition: border-color 0.2s, box-shadow 0.2s;
+    width: 100%;
+  }
+  .form-input:focus, .form-select:focus {
+    border-color: var(--accent); box-shadow: 0 0 0 3px rgba(0,229,255,0.08);
+  }
+  option { background: var(--surface); }
+
+  /* ── Employee table ── */
+  .emp-table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; }
+  thead tr { background: var(--surface); }
+  th {
+    padding: 10px 14px; text-align: left;
+    font-size: 10px; font-family: 'DM Mono', monospace;
+    color: var(--muted); text-transform: uppercase; letter-spacing: 1.5px;
+    border-bottom: 1px solid var(--border);
+  }
+  td {
+    padding: 12px 14px; border-bottom: 1px solid rgba(31,45,69,0.5);
+    font-size: 13px; vertical-align: middle;
+  }
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: rgba(255,255,255,0.02); }
+
+  .role-chip {
+    display: inline-block; padding: 3px 10px;
+    border-radius: 20px; font-size: 11px; font-weight: 500;
+    font-family: 'DM Mono', monospace;
+  }
+  .role-DEV { background: rgba(0,229,255,0.1); color: var(--accent); }
+  .role-QA  { background: rgba(124,58,237,0.12); color: #a78bfa; }
+  .role-PM  { background: rgba(16,185,129,0.12); color: var(--accent3); }
+  .role-TL  { background: rgba(245,158,11,0.12); color: var(--warn); }
+  .role-BM  { background: rgba(239,68,68,0.12); color: #f87171; }
+
+  /* ── Sprint capacity view ── */
+  .sprint-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 20px; }
+  .sprint-card {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 22px;
+    transition: transform 0.2s, border-color 0.2s;
+    position: relative; overflow: hidden;
+  }
+  .sprint-card:hover { transform: translateY(-2px); border-color: rgba(124,58,237,0.3); }
+  .sprint-card::before {
+    content: '';
+    position: absolute; inset: 0;
+    background: linear-gradient(135deg, rgba(124,58,237,0.04), transparent);
+    pointer-events: none;
+  }
+  .sprint-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }
+  .sprint-name { font-family: 'Syne', sans-serif; font-weight: 700; font-size: 15px; }
+  .sprint-dates { font-size: 11px; color: var(--muted); font-family: 'DM Mono', monospace; }
+  .sprint-metric {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 8px 0; border-bottom: 1px solid rgba(31,45,69,0.5);
+    font-size: 13px;
+  }
+  .sprint-metric:last-child { border-bottom: none; }
+  .sprint-metric .key { color: var(--muted); }
+  .sprint-metric .val { font-family: 'DM Mono', monospace; font-weight: 500; }
+  .sprint-metric .val.good { color: var(--accent3); }
+  .sprint-metric .val.warn { color: var(--warn); }
+  .sprint-metric .val.accent { color: var(--accent); }
+
+  /* Progress bar */
+  .progress-wrap { margin: 14px 0 4px; }
+  .progress-label { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); margin-bottom: 6px; }
+  .progress-bar { height: 6px; background: var(--border); border-radius: 99px; overflow: hidden; }
+  .progress-fill {
+    height: 100%; border-radius: 99px;
+    background: linear-gradient(90deg, var(--accent), var(--accent2));
+    transition: width 0.4s ease;
+  }
+
+  /* ── Leave tags ── */
+  .leave-tag {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 3px 9px; border-radius: 20px; font-size: 11px;
+    margin: 2px;
+  }
+  .leave-PTO { background: rgba(245,158,11,0.12); color: var(--warn); border: 1px solid rgba(245,158,11,0.2); }
+  .leave-PH  { background: rgba(16,185,129,0.12); color: var(--accent3); border: 1px solid rgba(16,185,129,0.2); }
+
+  /* ── Leave calendar ── */
+  .leave-list { display: flex; flex-direction: column; gap: 8px; max-height: 260px; overflow-y: auto; }
+  .leave-item {
+    display: flex; align-items: center; justify-content: space-between;
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius-sm); padding: 10px 14px;
+    font-size: 13px;
+  }
+  .leave-item-left { display: flex; align-items: center; gap: 10px; }
+
+  /* ── Role summary chart ── */
+  .role-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+  .role-stat {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius-sm); padding: 14px;
+    text-align: center;
+  }
+  .role-stat .rs-count { font-family: 'Syne', sans-serif; font-size: 24px; font-weight: 800; margin-bottom: 2px; }
+  .role-stat .rs-label { font-size: 11px; color: var(--muted); }
+
+  /* ── Toast ── */
+  #toast {
+    position: fixed; bottom: 24px; right: 24px; z-index: 9999;
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius-sm); padding: 14px 20px;
+    font-size: 13px; color: var(--text);
+    box-shadow: 0 8px 32px rgba(0,0,0,0.5);
+    transform: translateY(80px); opacity: 0;
+    transition: all 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+    display: flex; align-items: center; gap: 10px;
+  }
+  #toast.show { transform: translateY(0); opacity: 1; }
+  #toast .toast-icon { font-size: 18px; }
+
+  /* ── Scrollbar ── */
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: var(--surface); }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 99px; }
+  ::-webkit-scrollbar-thumb:hover { background: var(--muted); }
+
+  /* ── Section heading ── */
+  .section-heading {
+    font-family: 'Syne', sans-serif; font-size: 13px; font-weight: 700;
+    color: var(--muted); text-transform: uppercase; letter-spacing: 2px;
+    margin-bottom: 16px; display: flex; align-items: center; gap: 10px;
+  }
+  .section-heading::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+
+  /* ── Empty state ── */
+  .empty-state {
+    text-align: center; padding: 48px 24px;
+    color: var(--muted); font-size: 14px;
+  }
+  .empty-state .empty-icon { font-size: 40px; margin-bottom: 12px; opacity: 0.5; }
+
+  /* ── Responsive ── */
+  @media (max-width: 700px) {
+    .form-grid { grid-template-columns: 1fr 1fr; }
+    .stats-row { grid-template-columns: 1fr 1fr; }
+    header { flex-direction: column; align-items: flex-start; gap: 12px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrapper">
+
+  <!-- Header -->
+  <header>
+    <div class="logo">
+      <div class="logo-mark">CT</div>
+      <div>
+        <div class="logo-text">Capaci<span>Track</span></div>
+        <div class="logo-sub">PI & Sprint Capacity Planner</div>
+      </div>
+    </div>
+    <div class="header-right">
+      <button class="btn btn-warn" onclick="exportExcel()">⬇ Export Excel</button>
+      <button class="btn btn-ghost" onclick="clearAll()">↺ Reset</button>
+    </div>
+  </header>
+
+  <!-- PI Config Bar -->
+  <div class="config-bar">
+    <div class="config-group">
+      <span class="config-label">PI Name</span>
+      <input class="config-input" type="text" id="piName" value="PI-2025-Q3" oninput="refreshAll()">
+    </div>
+    <div class="config-group">
+      <span class="config-label">No. of Sprints</span>
+      <input class="config-input" type="number" id="numSprints" value="5" min="1" max="12" oninput="refreshAll()">
+    </div>
+    <div class="config-group">
+      <span class="config-label">Sprint 1 Start</span>
+      <input class="config-input" type="date" id="piStartDate" oninput="refreshAll()">
+    </div>
+    <div class="config-group">
+      <span class="config-label">Days/Sprint</span>
+      <input class="config-input" type="number" value="10" id="daysPerSprint" min="1" oninput="refreshAll()">
+    </div>
+    <div class="config-group">
+      <span class="config-label">Hrs/Day</span>
+      <input class="config-input" type="number" value="6.5" id="hoursPerDay" min="1" step="0.5" oninput="refreshAll()">
+    </div>
+    <div class="config-group">
+      <span class="config-label">Hours/SP</span>
+      <input class="config-input" type="number" value="6.5" id="hoursPerSP" min="1" step="0.5" oninput="refreshAll()">
+    </div>
+  </div>
+
+  <!-- Stats Row -->
+  <div class="stats-row">
+    <div class="stat-card c1">
+      <div class="stat-icon">👥</div>
+      <div class="stat-value" id="statTeamSize">0</div>
+      <div class="stat-label">Team Members</div>
+    </div>
+    <div class="stat-card c2">
+      <div class="stat-icon">🏃</div>
+      <div class="stat-value" id="statTotalSprints">5</div>
+      <div class="stat-label">Sprints in PI</div>
+    </div>
+    <div class="stat-card c3">
+      <div class="stat-icon">📊</div>
+      <div class="stat-value" id="statTotalSP">0</div>
+      <div class="stat-label">Total PI Story Points</div>
+    </div>
+    <div class="stat-card c4">
+      <div class="stat-icon">🗓️</div>
+      <div class="stat-value" id="statTotalLeave">0</div>
+      <div class="stat-label">Leave Days Logged</div>
+    </div>
+  </div>
+
+  <!-- Tabs -->
+  <div class="tabs">
+    <div class="tab active" onclick="switchTab('team')">👤 Team</div>
+    <div class="tab" onclick="switchTab('leaves')">📅 Leave Calendar</div>
+    <div class="tab" onclick="switchTab('sprints')">🏃 Sprint Capacity</div>
+    <div class="tab" onclick="switchTab('summary')">📈 PI Summary</div>
+  </div>
+
+  <!-- ═══ TAB: TEAM ═══ -->
+  <div class="panel active" id="tab-team">
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title">Add Team Member <span class="badge">TEAM SETUP</span></div>
+      </div>
+      <div class="form-grid">
+        <div class="form-group">
+          <label class="form-label">Full Name</label>
+          <input class="form-input" id="empName" type="text" placeholder="e.g. John Smith">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Role</label>
+          <select class="form-select" id="empRole">
+            <option value="DEV">Developer</option>
+            <option value="QA">QA Engineer</option>
+            <option value="PM">Program Manager</option>
+            <option value="TL">Technical Lead</option>
+            <option value="BM">Business Manager</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Team / Squad</label>
+          <input class="form-input" id="empTeam" type="text" placeholder="e.g. Alpha Squad">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Allocation %</label>
+          <input class="form-input" id="empAlloc" type="number" value="100" min="10" max="100" step="10">
+        </div>
+        <div class="form-group" style="align-self:end">
+          <button class="btn btn-primary" style="width:100%" onclick="addEmployee()">＋ Add Member</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title">Team Roster</div>
+        <div class="role-summary" id="roleSummary" style="display:flex; gap:8px;"></div>
+      </div>
+      <div class="emp-table-wrap">
+        <table id="empTable">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Name</th>
+              <th>Role</th>
+              <th>Team</th>
+              <th>Allocation</th>
+              <th>Leaves (PI)</th>
+              <th>Avail. SP/Sprint</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="empTableBody">
+            <tr><td colspan="8" style="text-align:center; padding:40px; color:var(--muted);">No team members added yet.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══ TAB: LEAVE CALENDAR ═══ -->
+  <div class="panel" id="tab-leaves">
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title">Log Leave / Holiday <span class="badge">LEAVE CALENDAR</span></div>
+      </div>
+      <div class="form-grid">
+        <div class="form-group">
+          <label class="form-label">Employee</label>
+          <select class="form-select" id="leaveEmp" id="leaveEmp">
+            <option value="">— Select —</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Leave Type</label>
+          <select class="form-select" id="leaveType">
+            <option value="PTO">PTO (Personal Time Off)</option>
+            <option value="PH">Public Holiday</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Start Date</label>
+          <input class="form-input" type="date" id="leaveStart">
+        </div>
+        <div class="form-group">
+          <label class="form-label">End Date</label>
+          <input class="form-input" type="date" id="leaveEnd">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Sprint</label>
+          <select class="form-select" id="leaveSprint">
+            <option value="">— Select Sprint —</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Note (optional)</label>
+          <input class="form-input" type="text" id="leaveNote" placeholder="e.g. Annual leave">
+        </div>
+        <div class="form-group" style="align-self:end">
+          <button class="btn btn-accent" style="width:100%" onclick="addLeave()">＋ Log Leave</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title">Logged Leaves</div>
+        <div style="display:flex;gap:8px;">
+          <span class="leave-tag leave-PTO">● PTO</span>
+          <span class="leave-tag leave-PH">● Public Holiday</span>
+        </div>
+      </div>
+      <div class="leave-list" id="leaveList">
+        <div class="empty-state"><div class="empty-icon">📅</div>No leaves logged yet.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══ TAB: SPRINT CAPACITY ═══ -->
+  <div class="panel" id="tab-sprints">
+    <div id="sprintGrid" class="sprint-grid">
+      <div class="empty-state" style="grid-column:1/-1;">
+        <div class="empty-icon">🏃</div>Add team members to see sprint capacity cards.
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══ TAB: PI SUMMARY ═══ -->
+  <div class="panel" id="tab-summary">
+    <div class="stats-row" style="grid-template-columns:repeat(3,1fr)">
+      <div class="stat-card c1">
+        <div class="stat-icon">📋</div>
+        <div class="stat-value" id="sumTotalDays">0</div>
+        <div class="stat-label">Gross Team-Days (PI)</div>
+      </div>
+      <div class="stat-card c2">
+        <div class="stat-icon">🌴</div>
+        <div class="stat-value" id="sumTotalLeave">0</div>
+        <div class="stat-label">Leave Days (PI)</div>
+      </div>
+      <div class="stat-card c3">
+        <div class="stat-icon">⚡</div>
+        <div class="stat-value" id="sumNetSP">0</div>
+        <div class="stat-label">Net PI Story Points</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title">Sprint-by-Sprint Breakdown</div>
+      </div>
+      <div class="emp-table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Sprint</th>
+              <th>Dates</th>
+              <th>Gross Days</th>
+              <th>Leave Days</th>
+              <th>Net Days</th>
+              <th>Net Hours</th>
+              <th>Story Points</th>
+              <th>Utilisation</th>
+            </tr>
+          </thead>
+          <tbody id="summaryTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title">Capacity by Role</div>
+      </div>
+      <div class="emp-table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Role</th>
+              <th>Count</th>
+              <th>Gross SP (PI)</th>
+              <th>Leave Days</th>
+              <th>Net SP (PI)</th>
+              <th>Avg SP/Sprint</th>
+            </tr>
+          </thead>
+          <tbody id="roleTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<div id="toast"><span class="toast-icon" id="toastIcon">✅</span><span id="toastMsg">Done</span></div>
+
+<script>
+// ═══════════════════════ STATE ═══════════════════════
+let employees = JSON.parse(localStorage.getItem('ct_employees') || '[]');
+let leaves    = JSON.parse(localStorage.getItem('ct_leaves')    || '[]');
+
+const ROLES = { DEV:'Developer', QA:'QA Engineer', PM:'Program Manager', TL:'Technical Lead', BM:'Business Manager' };
+
+// ═══════════════════════ HELPERS ═══════════════════════
+function save() {
+  localStorage.setItem('ct_employees', JSON.stringify(employees));
+  localStorage.setItem('ct_leaves',    JSON.stringify(leaves));
+}
+
+function toast(msg, icon = '✅') {
+  const el = document.getElementById('toast');
+  document.getElementById('toastMsg').textContent  = msg;
+  document.getElementById('toastIcon').textContent = icon;
+  el.classList.add('show');
+  setTimeout(() => el.classList.remove('show'), 2800);
+}
+
+function cfg(id) { return document.getElementById(id).value; }
+function cfgN(id) { return parseFloat(document.getElementById(id).value) || 0; }
+
+function getSprintDates() {
+  const start  = cfg('piStartDate');
+  const n      = parseInt(cfg('numSprints')) || 5;
+  const days   = parseInt(cfg('daysPerSprint')) || 10;
+  const result = [];
+  if (!start) {
+    for (let i = 1; i <= n; i++) result.push({ name: `Sprint ${i}`, startStr: '', endStr: '', workDays: [] });
+    return result;
+  }
+  let cur = new Date(start);
+  for (let i = 0; i < n; i++) {
+    const sd = new Date(cur);
+    const workDays = [];
+    let d = new Date(sd);
+    let added = 0;
+    while (added < days) {
+      const dow = d.getDay();
+      if (dow !== 0 && dow !== 6) { workDays.push(d.toISOString().split('T')[0]); added++; }
+      d.setDate(d.getDate() + 1);
+    }
+    const ed = new Date(d); ed.setDate(ed.getDate() - 1);
+    result.push({
+      name: `Sprint ${i + 1}`,
+      startStr: sd.toLocaleDateString('en-GB', {day:'2-digit',month:'short'}),
+      endStr:   ed.toLocaleDateString('en-GB', {day:'2-digit',month:'short'}),
+      workDays
+    });
+    cur = d;
+  }
+  return result;
+}
+
+function leaveDaysInSprint(empId, sprint) {
+  return leaves.filter(l =>
+    l.empId === empId &&
+    (l.sprintName === sprint.name || sprint.workDays.some(d => d >= l.start && d <= l.end))
+  ).reduce((sum, l) => {
+    const lStart = new Date(l.start), lEnd = new Date(l.end);
+    let c = 0;
+    sprint.workDays.forEach(d => { if (d >= l.start && d <= l.end) c++; });
+    return sum + Math.max(c, 1);
+  }, 0);
+}
+
+function leaveDaysInSprintForEmp(empId, sprintName) {
+  const sprints = getSprintDates();
+  const sp = sprints.find(s => s.name === sprintName);
+  if (!sp) return 0;
+  return leaveDaysInSprint(empId, sp);
+}
+
+function totalLeaveDays(empId) {
+  const sprints = getSprintDates();
+  return sprints.reduce((s, sp) => s + leaveDaysInSprint(empId, sp), 0);
+}
+
+function empAvailSP(emp, sprint) {
+  const days    = cfgN('daysPerSprint');
+  const hoursD  = cfgN('hoursPerDay');
+  const hoursSP = cfgN('hoursPerSP');
+  const alloc   = (emp.alloc || 100) / 100;
+  const lv      = leaveDaysInSprint(emp.id, sprint);
+  const avail   = Math.max(0, days - lv) * alloc;
+  return +(avail).toFixed(2); // 1 day = 1 SP
+}
+
+// ═══════════════════════ TABS ═══════════════════════
+function switchTab(id) {
+  document.querySelectorAll('.tab').forEach((t, i) => {
+    const ids = ['team','leaves','sprints','summary'];
+    t.classList.toggle('active', ids[i] === id);
+  });
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  document.getElementById('tab-' + id).classList.add('active');
+  refreshAll();
+}
+
+// ═══════════════════════ TEAM ═══════════════════════
+function addEmployee() {
+  const name  = document.getElementById('empName').value.trim();
+  const role  = document.getElementById('empRole').value;
+  const team  = document.getElementById('empTeam').value.trim() || '—';
+  const alloc = parseInt(document.getElementById('empAlloc').value) || 100;
+  if (!name) { toast('Please enter a name', '⚠️'); return; }
+  const id = Date.now().toString();
+  employees.push({ id, name, role, team, alloc });
+  save();
+  document.getElementById('empName').value = '';
+  document.getElementById('empTeam').value = '';
+  refreshAll();
+  toast(`${name} added to team!`, '👤');
+}
+
+function removeEmployee(id) {
+  employees = employees.filter(e => e.id !== id);
+  leaves    = leaves.filter(l => l.empId !== id);
+  save(); refreshAll();
+  toast('Member removed.', '🗑️');
+}
+
+function renderTeamTable() {
+  const tbody  = document.getElementById('empTableBody');
+  const sprints = getSprintDates();
+  const hoursD  = cfgN('hoursPerDay');
+
+  if (!employees.length) {
+    tbody.innerHTML = `<tr><td colspan="8" style="text-align:center;padding:40px;color:var(--muted);">No team members added yet.</td></tr>`;
+    return;
+  }
+
+  tbody.innerHTML = employees.map((e, i) => {
+    const lv   = totalLeaveDays(e.id);
+    const days = cfgN('daysPerSprint');
+    const alloc = (e.alloc || 100) / 100;
+    const avgSP = sprints.length
+      ? (sprints.reduce((s, sp) => s + empAvailSP(e, sp), 0) / sprints.length).toFixed(1)
+      : (days * alloc).toFixed(1);
+    return `<tr>
+      <td style="color:var(--muted);font-family:'DM Mono',monospace;">${i+1}</td>
+      <td style="font-weight:500">${e.name}</td>
+      <td><span class="role-chip role-${e.role}">${ROLES[e.role]}</span></td>
+      <td style="color:var(--muted)">${e.team}</td>
+      <td>
+        <span style="color:var(--accent);font-family:'DM Mono',monospace">${e.alloc}%</span>
+      </td>
+      <td style="color:var(--warn);font-family:'DM Mono',monospace">${lv}d</td>
+      <td style="color:var(--accent3);font-family:'DM Mono',monospace;font-weight:600">~${avgSP} SP</td>
+      <td><button class="btn btn-danger" onclick="removeEmployee('${e.id}')">Remove</button></td>
+    </tr>`;
+  }).join('');
+
+  // Role pills summary
+  const counts = {};
+  employees.forEach(e => counts[e.role] = (counts[e.role] || 0) + 1);
+  document.getElementById('roleSummary').innerHTML = Object.entries(counts).map(([r, c]) =>
+    `<span class="role-chip role-${r}">${ROLES[r]} ×${c}</span>`
+  ).join('');
+}
+
+// ═══════════════════════ LEAVES ═══════════════════════
+function populateLeaveEmployeeSelect() {
+  const sel = document.getElementById('leaveEmp');
+  sel.innerHTML = '<option value="">— Select Employee —</option>' +
+    employees.map(e => `<option value="${e.id}">${e.name} (${ROLES[e.role]})</option>`).join('');
+}
+
+function populateLeaveSprintSelect() {
+  const sel = document.getElementById('leaveSprint');
+  const sprints = getSprintDates();
+  sel.innerHTML = '<option value="">— Auto-detect by date —</option>' +
+    sprints.map(s => `<option value="${s.name}">${s.name}${s.startStr ? ` (${s.startStr} – ${s.endStr})` : ''}</option>`).join('');
+}
+
+function addLeave() {
+  const empId  = document.getElementById('leaveEmp').value;
+  const type   = document.getElementById('leaveType').value;
+  const start  = document.getElementById('leaveStart').value;
+  const end    = document.getElementById('leaveEnd').value || start;
+  const sprint = document.getElementById('leaveSprint').value;
+  const note   = document.getElementById('leaveNote').value.trim();
+  if (!empId) { toast('Select an employee', '⚠️'); return; }
+  if (!start)  { toast('Select a start date', '⚠️'); return; }
+  if (end < start) { toast('End date must be ≥ start date', '⚠️'); return; }
+
+  // Count work days
+  let days = 0;
+  const d = new Date(start);
+  const e = new Date(end);
+  while (d <= e) { if (d.getDay() !== 0 && d.getDay() !== 6) days++; d.setDate(d.getDate()+1); }
+
+  leaves.push({ id: Date.now().toString(), empId, type, start, end, sprintName: sprint, note, days });
+  save();
+  document.getElementById('leaveStart').value = '';
+  document.getElementById('leaveEnd').value   = '';
+  document.getElementById('leaveNote').value  = '';
+  refreshAll();
+  const emp = employees.find(e => e.id === empId);
+  toast(`${days}d ${type} logged for ${emp?.name}`, '📅');
+}
+
+function removeLeave(id) {
+  leaves = leaves.filter(l => l.id !== id);
+  save(); refreshAll();
+  toast('Leave removed.', '🗑️');
+}
+
+function renderLeaveList() {
+  const list = document.getElementById('leaveList');
+  if (!leaves.length) {
+    list.innerHTML = `<div class="empty-state"><div class="empty-icon">📅</div>No leaves logged yet.</div>`;
+    return;
+  }
+  list.innerHTML = [...leaves].sort((a,b) => a.start.localeCompare(b.start)).map(l => {
+    const emp = employees.find(e => e.id === l.empId);
+    const dStr = l.start === l.end ? l.start : `${l.start} → ${l.end}`;
+    return `<div class="leave-item">
+      <div class="leave-item-left">
+        <span class="leave-tag leave-${l.type}">${l.type}</span>
+        <div>
+          <div style="font-weight:500">${emp?.name || 'Unknown'}</div>
+          <div style="font-size:11px;color:var(--muted);font-family:'DM Mono',monospace">${dStr} · ${l.days}d${l.sprintName ? ` · ${l.sprintName}` : ''}${l.note ? ` · ${l.note}` : ''}</div>
+        </div>
+      </div>
+      <button class="btn btn-danger" onclick="removeLeave('${l.id}')">✕</button>
+    </div>`;
+  }).join('');
+}
+
+// ═══════════════════════ SPRINT CARDS ═══════════════════════
+function renderSprintCards() {
+  const grid   = document.getElementById('sprintGrid');
+  const sprints = getSprintDates();
+  const days   = cfgN('daysPerSprint');
+  const hoursD = cfgN('hoursPerDay');
+  const hoursSP = cfgN('hoursPerSP');
+
+  if (!employees.length) {
+    grid.innerHTML = `<div class="empty-state" style="grid-column:1/-1"><div class="empty-icon">🏃</div>Add team members to see sprint capacity.</div>`;
+    return;
+  }
+
+  grid.innerHTML = sprints.map(sp => {
+    const grossDays = employees.reduce((s, e) => s + days * ((e.alloc||100)/100), 0);
+    const leaveDays = employees.reduce((s, e) => s + leaveDaysInSprint(e.id, sp), 0);
+    const netDays   = Math.max(0, grossDays - leaveDays);
+    const netHours  = +(netDays * hoursD).toFixed(1);
+    const netSP     = +(netDays).toFixed(1); // 1 day = 1 SP
+    const util      = grossDays > 0 ? Math.round((netDays / grossDays) * 100) : 100;
+
+    const empRows = employees.map(e => {
+      const lv = leaveDaysInSprint(e.id, sp);
+      const sp2 = empAvailSP(e, sp);
+      return `<div class="sprint-metric">
+        <span class="key" style="font-size:12px">${e.name} <span class="role-chip role-${e.role}" style="font-size:10px;padding:1px 6px">${e.role}</span></span>
+        <span class="val ${lv>0?'warn':'good'}">${sp2} SP${lv>0?` (−${lv}d)`:''}</span>
+      </div>`;
+    }).join('');
+
+    return `<div class="sprint-card">
+      <div class="sprint-header">
+        <div>
+          <div class="sprint-name">${sp.name}</div>
+          ${sp.startStr ? `<div class="sprint-dates">${sp.startStr} – ${sp.endStr}</div>` : ''}
+        </div>
+        <div style="font-family:'DM Mono',monospace;font-size:22px;font-weight:700;color:var(--accent)">${netSP} <span style="font-size:13px;color:var(--muted)">SP</span></div>
+      </div>
+      <div class="progress-wrap">
+        <div class="progress-label"><span>Capacity Utilisation</span><span>${util}%</span></div>
+        <div class="progress-bar"><div class="progress-fill" style="width:${util}%"></div></div>
+      </div>
+      <div style="margin-top:12px">
+        <div class="sprint-metric"><span class="key">Gross Team-Days</span><span class="val">${grossDays.toFixed(1)}</span></div>
+        <div class="sprint-metric"><span class="key">Leave Days</span><span class="val warn">${leaveDays}</span></div>
+        <div class="sprint-metric"><span class="key">Net Days</span><span class="val good">${netDays.toFixed(1)}</span></div>
+        <div class="sprint-metric"><span class="key">Net Hours</span><span class="val accent">${netHours}h</span></div>
+      </div>
+      <div style="margin-top:14px;border-top:1px solid var(--border);padding-top:12px">
+        ${empRows}
+      </div>
+    </div>`;
+  }).join('');
+}
+
+// ═══════════════════════ PI SUMMARY ═══════════════════════
+function renderPISummary() {
+  const sprints = getSprintDates();
+  const days    = cfgN('daysPerSprint');
+  const hoursD  = cfgN('hoursPerDay');
+
+  // Sprint table
+  let totalGross = 0, totalLeave = 0, totalNet = 0;
+  const sbody = document.getElementById('summaryTableBody');
+  sbody.innerHTML = sprints.map(sp => {
+    const grossDays = employees.reduce((s,e) => s + days*((e.alloc||100)/100), 0);
+    const leaveDays = employees.reduce((s,e) => s + leaveDaysInSprint(e.id, sp), 0);
+    const netDays   = Math.max(0, grossDays - leaveDays);
+    const netHours  = +(netDays * hoursD).toFixed(1);
+    const netSP     = netDays.toFixed(1);
+    const util      = grossDays > 0 ? Math.round((netDays/grossDays)*100) : 100;
+    totalGross += grossDays; totalLeave += leaveDays; totalNet += netDays;
+    const color = util>=90?'var(--accent3)':util>=70?'var(--warn)':'var(--danger)';
+    return `<tr>
+      <td style="font-family:'DM Mono',monospace;font-weight:600">${sp.name}</td>
+      <td style="color:var(--muted);font-size:12px">${sp.startStr && sp.endStr ? `${sp.startStr} – ${sp.endStr}` : '—'}</td>
+      <td style="font-family:'DM Mono',monospace">${grossDays.toFixed(1)}</td>
+      <td style="font-family:'DM Mono',monospace;color:var(--warn)">${leaveDays}</td>
+      <td style="font-family:'DM Mono',monospace;color:var(--accent3)">${netDays.toFixed(1)}</td>
+      <td style="font-family:'DM Mono',monospace">${netHours}h</td>
+      <td style="font-family:'DM Mono',monospace;font-weight:700;color:var(--accent)">${netSP} SP</td>
+      <td><span style="color:${color};font-family:'DM Mono',monospace">${util}%</span></td>
+    </tr>`;
+  }).join('');
+
+  // Totals row
+  sbody.innerHTML += `<tr style="background:rgba(0,229,255,0.04)">
+    <td colspan="2" style="font-family:'Syne',sans-serif;font-weight:700">PI Total</td>
+    <td style="font-family:'DM Mono',monospace;font-weight:700">${totalGross.toFixed(1)}</td>
+    <td style="font-family:'DM Mono',monospace;font-weight:700;color:var(--warn)">${totalLeave}</td>
+    <td style="font-family:'DM Mono',monospace;font-weight:700;color:var(--accent3)">${totalNet.toFixed(1)}</td>
+    <td style="font-family:'DM Mono',monospace;font-weight:700">${(totalNet*hoursD).toFixed(1)}h</td>
+    <td style="font-family:'DM Mono',monospace;font-weight:700;color:var(--accent)">${totalNet.toFixed(1)} SP</td>
+    <td>—</td>
+  </tr>`;
+
+  // By role
+  const rbody = document.getElementById('roleTableBody');
+  const roleGroups = {};
+  employees.forEach(e => {
+    if (!roleGroups[e.role]) roleGroups[e.role] = [];
+    roleGroups[e.role].push(e);
+  });
+  rbody.innerHTML = Object.entries(roleGroups).map(([role, emps]) => {
+    const grossSP = emps.reduce((s, e) => s + sprints.length * days * ((e.alloc||100)/100), 0);
+    const lvDays  = emps.reduce((s, e) => s + totalLeaveDays(e.id), 0);
+    const netSP   = Math.max(0, grossSP - lvDays);
+    const avgSP   = sprints.length > 0 ? (netSP / sprints.length).toFixed(1) : 0;
+    return `<tr>
+      <td><span class="role-chip role-${role}">${ROLES[role]}</span></td>
+      <td style="font-family:'DM Mono',monospace">${emps.length}</td>
+      <td style="font-family:'DM Mono',monospace">${grossSP.toFixed(1)}</td>
+      <td style="font-family:'DM Mono',monospace;color:var(--warn)">${lvDays}</td>
+      <td style="font-family:'DM Mono',monospace;font-weight:700;color:var(--accent3)">${netSP.toFixed(1)}</td>
+      <td style="font-family:'DM Mono',monospace;color:var(--accent)">${avgSP}</td>
+    </tr>`;
+  }).join('');
+
+  // Top stats
+  document.getElementById('sumTotalDays').textContent = totalGross.toFixed(0);
+  document.getElementById('sumTotalLeave').textContent = totalLeave;
+  document.getElementById('sumNetSP').textContent = totalNet.toFixed(0);
+}
+
+// ═══════════════════════ GLOBAL REFRESH ═══════════════════════
+function refreshAll() {
+  const n = parseInt(cfg('numSprints')) || 5;
+  document.getElementById('statTeamSize').textContent    = employees.length;
+  document.getElementById('statTotalSprints').textContent = n;
+  document.getElementById('statTotalLeave').textContent   = leaves.reduce((s,l) => s + (l.days||1), 0);
+
+  const sprints = getSprintDates();
+  const days    = cfgN('daysPerSprint');
+  const totalSP = employees.reduce((s, e) => {
+    const lv = sprints.reduce((a, sp) => a + leaveDaysInSprint(e.id, sp), 0);
+    return s + Math.max(0, sprints.length * days * ((e.alloc||100)/100) - lv);
+  }, 0);
+  document.getElementById('statTotalSP').textContent = totalSP.toFixed(0);
+
+  renderTeamTable();
+  populateLeaveEmployeeSelect();
+  populateLeaveSprintSelect();
+  renderLeaveList();
+  renderSprintCards();
+  renderPISummary();
+}
+
+// ═══════════════════════ EXPORT ═══════════════════════
+function exportExcel() {
+  if (!employees.length) { toast('Add employees first!', '⚠️'); return; }
+  const wb = XLSX.utils.book_new();
+  const sprints = getSprintDates();
+  const days    = cfgN('daysPerSprint');
+  const hoursD  = cfgN('hoursPerDay');
+  const hoursP  = cfgN('hoursPerSP');
+  const pi      = cfg('piName');
+
+  // ── Sheet 1: Team Roster ──
+  const rosterHeader = ['#','Name','Role','Team','Allocation %','Total Leave Days (PI)','Avg Available SP/Sprint'];
+  const rosterData = [rosterHeader, ...employees.map((e, i) => {
+    const lv = sprints.reduce((s,sp) => s + leaveDaysInSprint(e.id, sp), 0);
+    const avgSP = sprints.length ? (sprints.reduce((s,sp) => s+empAvailSP(e,sp), 0)/sprints.length).toFixed(2) : (days*((e.alloc||100)/100)).toFixed(2);
+    return [i+1, e.name, ROLES[e.role], e.team, e.alloc, lv, parseFloat(avgSP)];
+  })];
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(rosterData), 'Team Roster');
+
+  // ── Sheet 2: Leave Log ──
+  const leaveHeader = ['Employee','Role','Leave Type','Start Date','End Date','Working Days','Sprint','Note'];
+  const leaveData = [leaveHeader, ...leaves.map(l => {
+    const emp = employees.find(e => e.id === l.empId);
+    return [emp?.name||'Unknown', ROLES[emp?.role]||'—', l.type, l.start, l.end||l.start, l.days||1, l.sprintName||'—', l.note||''];
+  })];
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(leaveData), 'Leave Log');
+
+  // ── Sheet 3: Sprint Capacity ──
+  const scHeader = ['Sprint','Start','End','Employee','Role','Allocation %','Leave Days','Gross Days','Net Days','Net Hours','Story Points'];
+  const scData = [scHeader];
+  sprints.forEach(sp => {
+    employees.forEach(e => {
+      const lv   = leaveDaysInSprint(e.id, sp);
+      const gross = days * ((e.alloc||100)/100);
+      const net  = Math.max(0, gross - lv);
+      scData.push([sp.name, sp.startStr||'', sp.endStr||'', e.name, ROLES[e.role], e.alloc, lv, +gross.toFixed(2), +net.toFixed(2), +(net*hoursD).toFixed(2), +net.toFixed(2)]);
+    });
+  });
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(scData), 'Sprint Capacity');
+
+  // ── Sheet 4: PI Summary by Sprint ──
+  const psHeader = ['Sprint','Dates','Gross Team-Days','Leave Days','Net Days','Net Hours','Story Points','Utilisation %'];
+  const psData = [psHeader];
+  let tG=0,tL=0,tN=0;
+  sprints.forEach(sp => {
+    const grossDays = employees.reduce((s,e) => s + days*((e.alloc||100)/100), 0);
+    const leaveDays = employees.reduce((s,e) => s + leaveDaysInSprint(e.id, sp), 0);
+    const netDays   = Math.max(0, grossDays - leaveDays);
+    const util      = grossDays>0?Math.round((netDays/grossDays)*100):100;
+    tG+=grossDays; tL+=leaveDays; tN+=netDays;
+    psData.push([sp.name, `${sp.startStr||''} – ${sp.endStr||''}`, +grossDays.toFixed(2), leaveDays, +netDays.toFixed(2), +(netDays*hoursD).toFixed(2), +netDays.toFixed(2), util]);
+  });
+  psData.push(['TOTAL','—',+tG.toFixed(2),tL,+tN.toFixed(2),+(tN*hoursD).toFixed(2),+tN.toFixed(2),'—']);
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(psData), 'PI Summary');
+
+  // ── Sheet 5: Role Summary ──
+  const roleGroups = {};
+  employees.forEach(e => { if(!roleGroups[e.role]) roleGroups[e.role]=[]; roleGroups[e.role].push(e); });
+  const rlHeader = ['Role','Headcount','Gross SP (PI)','Total Leave Days','Net SP (PI)','Avg SP/Sprint'];
+  const rlData = [rlHeader, ...Object.entries(roleGroups).map(([role,emps]) => {
+    const gross = emps.reduce((s,e) => s + sprints.length*days*((e.alloc||100)/100), 0);
+    const lv    = emps.reduce((s,e) => s + sprints.reduce((a,sp) => a+leaveDaysInSprint(e.id,sp), 0), 0);
+    const net   = Math.max(0, gross - lv);
+    return [ROLES[role], emps.length, +gross.toFixed(2), lv, +net.toFixed(2), sprints.length>0 ? +(net/sprints.length).toFixed(2) : 0];
+  })];
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(rlData), 'Role Summary');
+
+  XLSX.writeFile(wb, `CapaciTrack_${pi.replace(/\s/g,'_')}_${new Date().toISOString().split('T')[0]}.xlsx`);
+  toast('Excel exported successfully!', '📊');
+}
+
+// ═══════════════════════ RESET ═══════════════════════
+function clearAll() {
+  if (!confirm('Reset all data? This cannot be undone.')) return;
+  employees = []; leaves = [];
+  save(); refreshAll();
+  toast('All data cleared.', '↺');
+}
+
+// ═══════════════════════ INIT ═══════════════════════
+document.getElementById('piStartDate').value = new Date().toISOString().split('T')[0];
+refreshAll();
+</script>
+</body>
+</html>
